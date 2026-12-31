@@ -815,11 +815,6 @@
       if (it) updateConverter(it.curPx);
     });
 
-    // 2 min safe auto-refresh (API load se bachne ke liye)
-    setInterval(() => {
-      if (!document.hidden) runScan();
-    }, 120000);
-
     runScan();
   </script>
 </body>
