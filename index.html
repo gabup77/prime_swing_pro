@@ -214,7 +214,7 @@
       <div class="brand-icon">PS</div>
       <div>
         <h1>Prime Swing Pro <span class="ver">v4.1</span></h1>
-        <p>Exact v5 Multi-Slot (L1–L3 / S1–S3) • EMA + S/R + OB Break • 1:1 / 1:2 / 1:3 RR</p>
+        <p>Exact v5 Multi-Slot (L1–L3 / S1–S3) • EMA + S/R + OB Break • 1:1 / 1:2 / 1:3 RR • TP5 1.5x Auto-Close</p>
       </div>
     </div>
 
@@ -433,7 +433,9 @@
       useSRBreak: true, useOBBreak: true, volMultMin: 1.8, srLen: 20,
       slMult: 2.0, tp1Mult: 2.0, tp2Mult: 4.0, tp3Mult: 6.0,
       tp1BookPct: 50,
-      maxExtra: 2, tpGap: 1, rsiLen: 14, rsiOB: 70, rsiOS: 30, bbLen: 20, bbMult: 2.0
+      maxExtra: 2, tpGap: 1,
+      useTP5AutoClose: true, tp5CloseMult: 1.5,
+      rsiLen: 14, rsiOB: 70, rsiOS: 30, bbLen: 20, bbMult: 2.0
     };
 
     let currentTF = "15m", currentFilter = "all", allItems = [], selectedSymbol = null;
@@ -492,7 +494,7 @@
       return prefix + "1";
     }
 
-    // Exact v5 Multi-Slot Engine (L1-L3 / S1-S3 + EMA + S/R + OB Break)
+    // Exact v5 Multi-Slot Engine (L1-L3 / S1-S3 + EMA + S/R + OB Break + TP5 1.5x Auto-Close)
     function analyze(symbol, klines, tInfo, fundRate, oiChg) {
       const n = klines.length;
       if (n < 60) return null;
@@ -552,6 +554,10 @@
           const canOH = (i - t.lastBar >= P.tpGap) && (t.tpCount < 3 + P.maxExtra);
 
           if (t.dir === 1) {
+            if (P.useTP5AutoClose && t.tpCount >= 5 && t.autoClose != null && h[i] >= t.autoClose) {
+              trades.splice(tIdx, 1);
+              continue;
+            }
             if (t.tpCount >= 5 && !t.sTP5 && t.tp4 != null && t.tp5 != null) {
               const g45 = Math.abs(t.tp5 - t.tp4);
               if (g45 > 0 && h[i] >= t.tp5 + g45) { t.sl = t.tp5; t.sTP5 = true; }
@@ -581,9 +587,18 @@
                 const tr = Math.max(0, t.hold - 10);
                 t.booked += (tr / 100) * ((c[i] - t.entry) / t.entry * 100); t.hold = Math.min(t.hold, 10);
                 if (t.tp4 != null) t.sl = (t.tp4 + t.tp5) * 0.5;
+                if (P.useTP5AutoClose && t.hold > 0 && t.booked > 0) {
+                  const extraNeeded = t.booked * (P.tp5CloseMult - 1.0);
+                  const movePct = extraNeeded / (t.hold / 100.0);
+                  t.autoClose = t.entry * (1.0 + movePct / 100.0);
+                }
               }
             }
           } else {
+            if (P.useTP5AutoClose && t.tpCount >= 5 && t.autoClose != null && l[i] <= t.autoClose) {
+              trades.splice(tIdx, 1);
+              continue;
+            }
             if (t.tpCount >= 5 && !t.sTP5 && t.tp4 != null && t.tp5 != null) {
               const g45 = Math.abs(t.tp4 - t.tp5);
               if (g45 > 0 && l[i] <= t.tp5 - g45) { t.sl = t.tp5; t.sTP5 = true; }
@@ -613,6 +628,11 @@
                 const tr = Math.max(0, t.hold - 10);
                 t.booked += (tr / 100) * ((t.entry - c[i]) / t.entry * 100); t.hold = Math.min(t.hold, 10);
                 if (t.tp4 != null) t.sl = (t.tp4 + t.tp5) * 0.5;
+                if (P.useTP5AutoClose && t.hold > 0 && t.booked > 0) {
+                  const extraNeeded = t.booked * (P.tp5CloseMult - 1.0);
+                  const movePct = extraNeeded / (t.hold / 100.0);
+                  t.autoClose = t.entry * (1.0 - movePct / 100.0);
+                }
               }
             }
           }
@@ -630,7 +650,7 @@
             tp1: newDir === 1 ? c[i] + a * P.tp1Mult : c[i] - a * P.tp1Mult,
             tp2: newDir === 1 ? c[i] + a * P.tp2Mult : c[i] - a * P.tp2Mult,
             tp3: newDir === 1 ? c[i] + a * P.tp3Mult : c[i] - a * P.tp3Mult,
-            tp4: null, tp5: null, sTP5: false, tpCount: 0, hold: 100, booked: 0
+            tp4: null, tp5: null, autoClose: null, sTP5: false, tpCount: 0, hold: 100, booked: 0
           });
         }
       }
