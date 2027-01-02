@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Prime Swing Pro v4.1 — v5 Exact 1:1 Engine</title>
+  <title>Prime Swing Pro v4.2 — v5 Exact 1:1 Multi-Slot Engine</title>
   <style>
     :root {
       --bg: #050811;
@@ -21,6 +21,8 @@
       --hot-bg: rgba(245, 158, 11, 0.16);
       --accent: #38bdf8;
       --accent-bg: rgba(56, 189, 248, 0.14);
+      --purple: #a78bfa;
+      --purple-bg: rgba(167, 139, 250, 0.16);
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -32,7 +34,6 @@
       min-height: 100vh;
     }
 
-    /* TOP BAR */
     .topbar {
       display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
       background: rgba(11, 17, 32, 0.94); border: 1px solid var(--border);
@@ -70,7 +71,6 @@
     button.btn { cursor: pointer; font-weight: 700; }
     button.btn-primary { background: linear-gradient(135deg, #10b981, #059669); color: #041016; border: none; }
 
-    /* TOP 5 CARDS */
     .top5-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
     @media (max-width: 1050px) { .top5-row { grid-template-columns: 1fr; } }
     .top5-box { background: var(--panel); border: 1px solid var(--border); border-radius: 11px; padding: 9px 11px; }
@@ -89,9 +89,8 @@
     .ms-long { background: var(--long-bg); color: var(--long); }
     .ms-short { background: var(--short-bg); color: var(--short); }
     .mini-mid { font-size: 11px; font-weight: 700; margin-top: 4px; display: flex; justify-content: space-between; }
-    .mini-sub { font-size: 9.5px; color: var(--muted); margin-top: 3px; display: flex; justify-content: space-between; font-weight: 700; }
+    .mini-sub { font-size: 9.5px; color: var(--muted); margin-top: 3px; display: flex; justify-content: space-between; font-weight: 700; align-items: center; }
 
-    /* FILTER BAR */
     .filter-bar {
       display: flex; flex-wrap: wrap; align-items: center; gap: 7px;
       background: var(--panel); border: 1px solid var(--border);
@@ -107,7 +106,6 @@
       background: #0d1526; border: 1px solid var(--border); padding: 4px 9px; border-radius: 6px; cursor: pointer;
     }
 
-    /* MAIN SPLIT */
     .main-grid { display: grid; grid-template-columns: 1fr 370px; gap: 10px; align-items: start; }
     @media (max-width: 1220px) { .main-grid { grid-template-columns: 1fr; } }
 
@@ -135,6 +133,14 @@
     .b-fresh-short { background: var(--short-bg); color: var(--short); border: 1px solid rgba(239,68,68,0.35); }
     .b-watch { background: #141f35; color: var(--muted); border: 1px solid #1f2e4d; }
 
+    .reason-tag {
+      font-size: 9px; font-weight: 800; padding: 1px 5px; border-radius: 3px;
+      display: inline-block; margin-top: 3px; letter-spacing: 0.2px;
+    }
+    .r-ema { background: rgba(56,189,248,0.12); color: #38bdf8; border: 1px solid rgba(56,189,248,0.25); }
+    .r-ob { background: var(--purple-bg); color: var(--purple); border: 1px solid rgba(167,139,250,0.35); }
+    .r-sr { background: rgba(245,158,11,0.14); color: #fbbf24; border: 1px solid rgba(245,158,11,0.35); }
+
     .score-pill {
       display: inline-block; min-width: 28px; text-align: center;
       font-weight: 800; font-size: 11px; padding: 2px 6px; border-radius: 5px;
@@ -154,7 +160,6 @@
     }
     .act-ico:hover { border-color: var(--accent); color: var(--accent); }
 
-    /* INSPECT PANEL */
     .inspect {
       background: var(--panel); border: 1px solid var(--border); border-radius: 11px;
       padding: 12px; display: flex; flex-direction: column; gap: 10px;
@@ -195,7 +200,6 @@
     .act-btn.bn { color: #f59e0b; border-color: rgba(245,158,11,0.35); background: rgba(245,158,11,0.08); }
     .act-btn.cp { color: var(--long); border-color: rgba(16,185,129,0.35); background: rgba(16,185,129,0.08); }
 
-    /* MODAL */
     .modal-bg {
       position: fixed; inset: 0; background: rgba(3,6,12,0.88); backdrop-filter: blur(6px);
       display: none; align-items: center; justify-content: center; z-index: 999; padding: 20px;
@@ -208,13 +212,12 @@
 </head>
 <body>
 
-  <!-- TOP BAR -->
   <div class="topbar">
     <div class="brand">
       <div class="brand-icon">PS</div>
       <div>
-        <h1>Prime Swing Pro <span class="ver">v4.1</span></h1>
-        <p>Exact v5 Multi-Slot (L1–L3 / S1–S3) • EMA + S/R + OB Break • 1:1 / 1:2 / 1:3 RR • TP5 1.5x Auto-Close</p>
+        <h1>Prime Swing Pro <span class="ver">v4.2</span></h1>
+        <p>Exact v5 Multi-Slot (L1–L3 / S1–S3) • EMA + OB & S/R Breakout Reason • 1:1 / 1:2 / 1:3 RR • TP5 1.5x Auto-Close</p>
       </div>
     </div>
 
@@ -240,25 +243,23 @@
     </div>
   </div>
 
-  <!-- TOP 5 LONG & SHORT -->
   <div class="top5-row">
     <div class="top5-box long-box">
       <div class="top5-head long">
-        <span>● TOP 5 EARLY LONG <span style="color:var(--muted);font-weight:500;">Breakout + Score + TP Stage</span></span>
+        <span>● TOP 5 EARLY LONG <span style="color:var(--muted);font-weight:500;">EMA / OB / S&R Break</span></span>
         <span class="tf-tag" id="tfTagLong">15M TF</span>
       </div>
       <div class="top5-grid" id="top5Long"></div>
     </div>
     <div class="top5-box short-box">
       <div class="top5-head short">
-        <span>● TOP 5 EARLY SHORT <span style="color:var(--muted);font-weight:500;">Breakdown + Score + TP Stage</span></span>
+        <span>● TOP 5 EARLY SHORT <span style="color:var(--muted);font-weight:500;">EMA / OB / S&R Break</span></span>
         <span class="tf-tag" id="tfTagShort">15M TF</span>
       </div>
       <div class="top5-grid" id="top5Short"></div>
     </div>
   </div>
 
-  <!-- FILTER BAR -->
   <div class="filter-bar">
     <input type="text" id="searchInput" placeholder="Search pair (e.g. SOL, RED)" style="width:155px;" />
 
@@ -270,11 +271,11 @@
 
     <div class="chip active" data-filter="all">All</div>
     <div class="chip" data-filter="fresh">Fresh Early</div>
+    <div class="chip" data-filter="obsr">OB / S&R Break</div>
     <div class="chip" data-filter="hot">Hot Momentum</div>
     <div class="chip" data-filter="long">Long Setups</div>
     <div class="chip" data-filter="short">Short Setups</div>
     <div class="chip" data-filter="tp3">TP3+ Locked</div>
-    <div class="chip" data-filter="prepump">Pre-Pump Vol</div>
 
     <select id="minVol">
       <option value="0">Min Vol: All</option>
@@ -289,14 +290,13 @@
     <span id="scanStats" style="margin-left:auto;font-size:11px;color:var(--muted);font-weight:600;">—</span>
   </div>
 
-  <!-- MAIN SPLIT -->
   <div class="main-grid">
     <div class="table-wrap">
       <table>
         <thead>
           <tr>
             <th>Symbol</th>
-            <th>Signal</th>
+            <th>Signal / Reason</th>
             <th>Score</th>
             <th>TP / SL Stage</th>
             <th>Price</th>
@@ -315,7 +315,6 @@
       </table>
     </div>
 
-    <!-- INSPECT PANEL -->
     <div class="inspect">
       <div class="ins-top">
         <div>
@@ -323,6 +322,9 @@
             <span class="ins-sym" id="insSym">—</span>
             <span class="badge b-watch" id="insBadge">WATCHING</span>
             <span class="score-pill" id="insScore">0/100</span>
+          </div>
+          <div style="margin-top:4px;">
+            <span class="reason-tag r-ema" id="insReason">REASON: —</span>
           </div>
           <div class="ins-price">
             <span id="insPrice">$0.00</span>
@@ -397,7 +399,6 @@
     </div>
   </div>
 
-  <!-- FULL SCREEN MODAL -->
   <div class="modal-bg" id="fsModal">
     <div class="modal">
       <div class="modal-head">
@@ -514,17 +515,14 @@
         const isBullSlope = slope > P.slopeMin;
         const isBearSlope = slope < -P.slopeMin;
 
-        // 1. EMA Trigger
         const emaLong  = c[i] > upB && isBullSlope && (c[i] - ema21[i]) >= a * P.distMin;
         const emaShort = c[i] < loB && isBearSlope && (ema21[i] - c[i]) >= a * P.distMin;
 
-        // 2. Volume Spike (20-bar avg prior to bar i)
         let vSum = 0;
         for (let k = i - 20; k < i; k++) vSum += vol[k];
         const avgVol20 = vSum / 20;
         const hasVol = avgVol20 > 0 && (vol[i] / avgVol20) >= P.volMultMin;
 
-        // 3. S/R Break Trigger (20-bar High/Low)
         let resHi = -Infinity, supLo = Infinity;
         for (let k = i - P.srLen; k < i; k++) {
           if (h[k] > resHi) resHi = h[k];
@@ -533,7 +531,6 @@
         const srLong  = P.useSRBreak && hasVol && c[i] > resHi && c[i - 1] <= resHi;
         const srShort = P.useSRBreak && hasVol && c[i] < supLo && c[i - 1] >= supLo;
 
-        // 4. Strict OB Break Trigger
         let bearOBTop = null, bullOBBot = null;
         for (let j = 1; j <= Math.min(10, i); j++) {
           if (bearOBTop === null && c[i - j] < o[i - j] && (o[i - j] - c[i - j]) >= a * 0.8) bearOBTop = h[i - j];
@@ -548,7 +545,6 @@
         const ohL = (rsi[i - 1] >= P.rsiOB && rsi[i] < P.rsiOB) || (bb.up[i - 1] && h[i - 1] > bb.up[i - 1] && c[i] < bb.up[i]);
         const ohS = (rsi[i - 1] <= P.rsiOS && rsi[i] > P.rsiOS) || (bb.dn[i - 1] && l[i - 1] < bb.dn[i - 1] && c[i] > bb.dn[i]);
 
-        // Manage open trades (reverse loop for safe removal)
         for (let tIdx = trades.length - 1; tIdx >= 0; tIdx--) {
           const t = trades[tIdx];
           const canOH = (i - t.lastBar >= P.tpGap) && (t.tpCount < 3 + P.maxExtra);
@@ -638,13 +634,26 @@
           }
         }
 
-        // Open new trade slot
         if (trades.length < P.maxTrades && (i - lastEntryBar >= P.entryGap) && (longCond || shortCond)) {
           lastEntryBar = i;
           const newDir = longCond ? 1 : -1;
           const tag = getNextTag(newDir, trades, P.maxTrades);
+          let reason = "EMA + ATR", reasonType = "ema", isOBSR = false;
+          if (newDir === 1) {
+            isOBSR = obLong || srLong;
+            if (emaLong && obLong) { reason = "EMA + OB"; reasonType = "ob"; }
+            else if (emaLong && srLong) { reason = "EMA + S/R"; reasonType = "sr"; }
+            else if (obLong) { reason = "OB BREAK"; reasonType = "ob"; }
+            else if (srLong) { reason = "S/R BREAK"; reasonType = "sr"; }
+          } else {
+            isOBSR = obShort || srShort;
+            if (emaShort && obShort) { reason = "EMA + OB"; reasonType = "ob"; }
+            else if (emaShort && srShort) { reason = "EMA + S/R"; reasonType = "sr"; }
+            else if (obShort) { reason = "OB BREAK"; reasonType = "ob"; }
+            else if (srShort) { reason = "S/R BREAK"; reasonType = "sr"; }
+          }
           trades.push({
-            tag, dir: newDir, entryBar: i, lastBar: i,
+            tag, dir: newDir, reason, reasonType, isOBSR, entryBar: i, lastBar: i,
             entry: c[i],
             sl:  newDir === 1 ? c[i] - a * P.slMult  : c[i] + a * P.slMult,
             tp1: newDir === 1 ? c[i] + a * P.tp1Mult : c[i] - a * P.tp1Mult,
@@ -655,9 +664,12 @@
         }
       }
 
-      // Take latest open trade (exact match to TradingView v5 "Latest Trade Only")
       const latest = trades.length > 0 ? trades[trades.length - 1] : null;
       const dir = latest ? latest.dir : 0;
+      const slotTag = latest ? latest.tag : "";
+      const reason = latest ? latest.reason : "—";
+      const reasonType = latest ? latest.reasonType : "ema";
+      const isOBSR = latest ? latest.isOBSR : false;
       const entryPx = latest ? latest.entry : 0;
       const slPx = latest ? latest.sl : 0;
       const tp1Px = latest ? latest.tp1 : 0;
@@ -668,7 +680,6 @@
       const bookedPnL = latest ? latest.booked : 0;
       const entryBar = latest ? latest.entryBar : -1;
       const sTP5 = latest ? latest.sTP5 : false;
-      const slotTag = latest ? latest.tag : "";
 
       const curPx = c[n - 1], barsAgo = entryBar >= 0 ? (endBar - entryBar) : 999;
       const tfPct = ((c[n - 1] - o[n - 1]) / (o[n - 1] || 1)) * 100;
@@ -677,14 +688,14 @@
 
       let score = 20;
       if (dir !== 0) score += 24;
+      if (isOBSR) score += 5;
       if (barsAgo <= 2) score += 20;
       else if (barsAgo <= 6) score += 10;
-      if (volSpike >= 2.0) score += 16;
-      else if (volSpike >= 1.3) score += 10;
-      if (Math.abs(oiChg) >= 2.0) score += 10;
-      else if (Math.abs(oiChg) >= 0.5) score += 5;
-      if (tpCount >= 1 && tpCount <= 2) score += 6;
-      if (Math.abs(tfPct) >= 1.5) score += 4;
+      if (volSpike >= 2.0) score += 14;
+      else if (volSpike >= 1.3) score += 8;
+      if (Math.abs(oiChg) >= 2.0) score += 8;
+      else if (Math.abs(oiChg) >= 0.5) score += 4;
+      if (tpCount >= 1 && tpCount <= 2) score += 4;
       score = Math.min(99, Math.max(10, Math.round(score)));
 
       const isFresh = dir !== 0 && barsAgo <= 2;
@@ -712,6 +723,7 @@
       return {
         symbol, dir, slotTag, openCount: trades.length,
         curPx, entryPx, slPx, tp1Px, tp2Px, tp3Px, tpCount, holdPct, bookedPnL, barsAgo,
+        reason, reasonType, isOBSR,
         tfPct, volSpike, oiChg, fundRate, score, isFresh, isHot, isLate, sigLabel, sigClass, slStage,
         chg24: tInfo ? +tInfo.priceChangePercent : 0,
         vol24: tInfo ? +tInfo.quoteVolume : 0,
@@ -727,6 +739,7 @@
       return p.toFixed(5);
     }
     function fmtVol(v) { return v >= 1e9 ? "$" + (v/1e9).toFixed(2) + "B" : v >= 1e6 ? "$" + (v/1e6).toFixed(2) + "M" : "$" + (v/1e3).toFixed(0) + "K"; }
+    function rCls(t) { return t === "ob" ? "r-ob" : t === "sr" ? "r-sr" : "r-ema"; }
 
     async function runScan() {
       const status = document.getElementById("statusText");
@@ -786,7 +799,7 @@
         <div class="mini-card" onclick="selectCoin('${x.symbol}')">
           <div class="mini-top"><span>${x.symbol.replace("USDT","")}</span><span class="mini-score ${x.dir===1?'ms-long':'ms-short'}">${x.score}</span></div>
           <div class="mini-mid"><span class="${x.tfPct>=0?'pos':'neg'}">${x.tfPct>=0?'+':''}${x.tfPct.toFixed(2)}%</span><span style="color:var(--accent)">${x.slotTag} TP${x.tpCount}</span></div>
-          <div class="mini-sub"><span>OI: ${x.oiChg>=0?'+':''}${x.oiChg.toFixed(1)}%</span><span style="color:${x.tpCount>=3?'#10b981':'#f59e0b'}">${x.slStage}</span></div>
+          <div class="mini-sub"><span class="reason-tag ${rCls(x.reasonType)}" style="margin:0;">${x.reason}</span><span style="color:${x.tpCount>=3?'#10b981':'#f59e0b'}">${x.slStage}</span></div>
         </div>`;
       const longs = allItems.filter(x => x.dir === 1).slice(0, 5);
       const shorts = allItems.filter(x => x.dir === -1).slice(0, 5);
@@ -802,11 +815,11 @@
         if (x.vol24 < minV) return false;
         if (hideLate && x.isLate) return false;
         if (currentFilter === "fresh") return x.isFresh;
+        if (currentFilter === "obsr") return x.dir !== 0 && x.isOBSR;
         if (currentFilter === "hot") return x.isHot;
         if (currentFilter === "long") return x.dir === 1;
         if (currentFilter === "short") return x.dir === -1;
         if (currentFilter === "tp3") return x.dir !== 0 && x.tpCount >= 3;
-        if (currentFilter === "prepump") return x.volSpike >= 1.8;
         return true;
       });
 
@@ -816,7 +829,10 @@
         return `
           <tr class="${x.symbol===selectedSymbol?'selected':''}" onclick="selectCoin('${x.symbol}')">
             <td class="sym-pair"><b>${x.symbol.replace("USDT","")}</b><span>/USDT</span></td>
-            <td><span class="badge ${x.sigClass}">${x.sigLabel}</span></td>
+            <td>
+              <div><span class="badge ${x.sigClass}">${x.sigLabel}</span></div>
+              ${x.dir ? `<span class="reason-tag ${rCls(x.reasonType)}">${x.reason}</span>` : ""}
+            </td>
             <td><span class="score-pill ${scCls}">${x.score}</span></td>
             <td style="font-weight:800;color:${slCol}">${x.dir ? `${x.slotTag} • TP${x.tpCount} • ${x.slStage}` : "—"}</td>
             <td><b>$${fmtPx(x.curPx)}</b></td>
@@ -849,6 +865,10 @@
       const b = document.getElementById("insBadge");
       b.textContent = it.sigLabel; b.className = "badge " + it.sigClass;
       document.getElementById("insScore").textContent = `${it.score}/100`;
+
+      const rEl = document.getElementById("insReason");
+      rEl.textContent = `TRIGGER: ${it.reason}`;
+      rEl.className = `reason-tag ${rCls(it.reasonType)}`;
 
       document.getElementById("insPrice").textContent = "$" + fmtPx(it.curPx);
       const ch = document.getElementById("insChg");
@@ -925,7 +945,7 @@
     function openFS() {
       const it = allItems.find(x => x.symbol === selectedSymbol);
       if (!it) return;
-      document.getElementById("fsTitle").textContent = `${it.symbol} • ${currentTF.toUpperCase()}`;
+      document.getElementById("fsTitle").textContent = `${it.symbol} • ${currentTF.toUpperCase()} (${it.reason})`;
       document.getElementById("fsMeta").textContent = `Score: ${it.score}/100 • ${it.slotTag} TP${it.tpCount} (${it.slStage}) • Vol Spike: ${it.volSpike.toFixed(1)}x`;
       document.getElementById("fsModal").classList.add("open");
       drawChart(document.getElementById("fsChartCanvas"), it.candles);
