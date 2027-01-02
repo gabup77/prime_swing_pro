@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Prime Swing Pro v4.1 — Complete Terminal UI</title>
+  <title>Prime Swing Pro v4.1 — Complete Terminal UI (v5 Synced)</title>
   <style>
     :root {
       --bg: #050811;
@@ -214,7 +214,7 @@
       <div class="brand-icon">PS</div>
       <div>
         <h1>Prime Swing Pro <span class="ver">v4.1</span></h1>
-        <p>BitImmortal (138) + Binance Futures • Signal + Score + TP/SL + OI + Funding</p>
+        <p>BitImmortal (138) + Binance Futures • Signal + Score + TP/SL + OI + Funding (1:1/1:2/1:3 RR)</p>
       </div>
     </div>
 
@@ -226,10 +226,10 @@
     <div class="tf-bar">
       <span style="font-size:10px;color:var(--muted);margin-right:3px;font-weight:700;">TF SYNC</span>
       <button class="tf-btn" data-tf="5m">5m</button>
-      <button class="tf-btn" data-tf="15m">15m</button>
+      <button class="tf-btn active" data-tf="15m">15m</button>
       <button class="tf-btn" data-tf="30m">30m</button>
       <button class="tf-btn" data-tf="1h">1h</button>
-      <button class="tf-btn active" data-tf="4h">4h</button>
+      <button class="tf-btn" data-tf="4h">4h</button>
       <button class="tf-btn" data-tf="1d">1d</button>
 
       <select id="tvSource" style="margin-left:6px;">
@@ -245,14 +245,14 @@
     <div class="top5-box long-box">
       <div class="top5-head long">
         <span>● TOP 5 EARLY LONG <span style="color:var(--muted);font-weight:500;">Breakout + Score + TP Stage</span></span>
-        <span class="tf-tag" id="tfTagLong">4H TF</span>
+        <span class="tf-tag" id="tfTagLong">15M TF</span>
       </div>
       <div class="top5-grid" id="top5Long"></div>
     </div>
     <div class="top5-box short-box">
       <div class="top5-head short">
         <span>● TOP 5 EARLY SHORT <span style="color:var(--muted);font-weight:500;">Breakdown + Score + TP Stage</span></span>
-        <span class="tf-tag" id="tfTagShort">4H TF</span>
+        <span class="tf-tag" id="tfTagShort">15M TF</span>
       </div>
       <div class="top5-grid" id="top5Short"></div>
     </div>
@@ -300,7 +300,7 @@
             <th>Score</th>
             <th>TP / SL Stage</th>
             <th>Price</th>
-            <th id="thTfPct">4H %</th>
+            <th id="thTfPct">15M %</th>
             <th>24H %</th>
             <th>Vol Spike</th>
             <th>OI Chg %</th>
@@ -335,7 +335,7 @@
       <div class="chart-box">
         <div class="chart-meta">
           <div class="legend">
-            <span id="chartTfLbl">4h Chart</span>
+            <span id="chartTfLbl">15m Chart</span>
             <span><i class="lg-dot" style="background:#f59e0b"></i>EMA9</span>
             <span><i class="lg-dot" style="background:#38bdf8"></i>EMA21</span>
           </div>
@@ -371,11 +371,11 @@
             <div class="plan-val neg" id="insSL">—</div>
           </div>
           <div class="plan-cell tp-box">
-            <div class="plan-lbl">TP1 (25% Trim → BE)</div>
+            <div class="plan-lbl">TP1 (50% Book → BE)</div>
             <div class="plan-val pos" id="insTP1">—</div>
           </div>
           <div class="plan-cell tp-box">
-            <div class="plan-lbl">TP2 (25% Rem)</div>
+            <div class="plan-lbl">TP2 (40% Rem → MID)</div>
             <div class="plan-val pos" id="insTP2">—</div>
           </div>
           <div class="plan-cell tp-box">
@@ -426,13 +426,15 @@
       "VANA","W","WCT","WIN","XAI","XAN","YB","YGG","ZK","ZKC","ZKP","ZRX"
     ];
 
+    // Synced with latest Prime Swing Pro v5 Pine Script
     const P = {
       baseLen: 21, atrLen: 14, bandMult: 1.5, slopeMin: 0.15, distMin: 1.0,
-      slMult: 2.0, tp1Mult: 1.5, tp2Mult: 3.0, tp3Mult: 4.5,
-      maxExtra: 2, tpGap: 6, rsiLen: 14, rsiOB: 70, rsiOS: 30, bbLen: 20, bbMult: 2.0
+      slMult: 2.0, tp1Mult: 2.0, tp2Mult: 4.0, tp3Mult: 6.0,
+      tp1BookPct: 50,
+      maxExtra: 2, tpGap: 1, rsiLen: 14, rsiOB: 70, rsiOS: 30, bbLen: 20, bbMult: 2.0
     };
 
-    let currentTF = "4h", currentFilter = "all", allItems = [], selectedSymbol = null;
+    let currentTF = "15m", currentFilter = "all", allItems = [], selectedSymbol = null;
 
     function calcEMA(v, p) {
       const k = 2 / (p + 1), out = new Array(v.length).fill(null);
@@ -486,16 +488,19 @@
       const o = klines.map(k => +k[1]), h = klines.map(k => +k[2]), l = klines.map(k => +k[3]), c = klines.map(k => +k[4]), vol = klines.map(k => +k[5]);
       const ema9 = calcEMA(c, 9), ema21 = calcEMA(c, P.baseLen), atr = calcATR(h, l, c, P.atrLen), rsi = calcRSI(c, P.rsiLen), bb = calcBB(c, P.bbLen, P.bbMult);
 
-      let dir = 0, entryPx = 0, slPx = 0, tp1Px = 0, tp2Px = 0, tp3Px = 0;
-      let tpCount = 0, lastTpBar = -1, holdPct = 0, bookedPnL = 0, entryBar = -1;
+      let dir = 0, entryPx = 0, slPx = 0, tp1Px = 0, tp2Px = 0, tp3Px = 0, tp4Px = null, tp5Px = null;
+      let tpCount = 0, lastTpBar = -1, holdPct = 0, bookedPnL = 0, entryBar = -1, sTP5 = false;
       const endBar = n - 2;
 
       for (let i = 25; i <= endBar; i++) {
         if (ema21[i] == null || atr[i] == null || ema21[i - 3] == null) continue;
         const a = atr[i], upB = ema21[i] + a * P.bandMult, loB = ema21[i] - a * P.bandMult;
         const slope = (ema21[i] - ema21[i - 3]) / (a * 3);
+
+        // Exact v4.1 pure EMA + ATR trigger
         const longC = c[i] > upB && slope > P.slopeMin && (c[i] - ema21[i]) >= a * P.distMin;
         const shortC = c[i] < loB && slope < -P.slopeMin && (ema21[i] - c[i]) >= a * P.distMin;
+
         const ohL = (rsi[i - 1] >= P.rsiOB && rsi[i] < P.rsiOB) || (bb.up[i - 1] && h[i - 1] > bb.up[i - 1] && c[i] < bb.up[i]);
         const ohS = (rsi[i - 1] <= P.rsiOS && rsi[i] > P.rsiOS) || (bb.dn[i - 1] && l[i - 1] < bb.dn[i - 1] && c[i] > bb.dn[i]);
 
@@ -503,27 +508,79 @@
         if (longC && dir !== 1) {
           dir = 1; entryPx = c[i]; slPx = c[i] - a * P.slMult;
           tp1Px = c[i] + a * P.tp1Mult; tp2Px = c[i] + a * P.tp2Mult; tp3Px = c[i] + a * P.tp3Mult;
+          tp4Px = null; tp5Px = null; sTP5 = false;
           tpCount = 0; lastTpBar = i; holdPct = 100; bookedPnL = 0; entryBar = i; isNew = true;
         } else if (shortC && dir !== -1) {
           dir = -1; entryPx = c[i]; slPx = c[i] + a * P.slMult;
           tp1Px = c[i] - a * P.tp1Mult; tp2Px = c[i] - a * P.tp2Mult; tp3Px = c[i] - a * P.tp3Mult;
+          tp4Px = null; tp5Px = null; sTP5 = false;
           tpCount = 0; lastTpBar = i; holdPct = 100; bookedPnL = 0; entryBar = i; isNew = true;
         }
         if (dir === 0 || isNew) continue;
 
         const canOH = (i - lastTpBar >= P.tpGap) && (tpCount < 3 + P.maxExtra);
         if (dir === 1) {
+          if (tpCount >= 5 && !sTP5 && tp4Px != null && tp5Px != null) {
+            const g45 = Math.abs(tp5Px - tp4Px);
+            if (g45 > 0 && h[i] >= tp5Px + g45) { slPx = tp5Px; sTP5 = true; }
+          }
           if (l[i] <= slPx) { dir = 0; holdPct = 0; }
-          else if (tpCount === 0 && h[i] >= tp1Px) { const t = holdPct * 0.25; bookedPnL += (t/100)*((tp1Px-entryPx)/entryPx*100); tpCount=1; holdPct-=t; lastTpBar=i; slPx=entryPx; }
-          else if (tpCount === 1 && h[i] >= tp2Px) { const t = holdPct * 0.25; bookedPnL += (t/100)*((tp2Px-entryPx)/entryPx*100); tpCount=2; holdPct-=t; lastTpBar=i; }
-          else if (tpCount === 2 && h[i] >= tp3Px) { const t = holdPct * 0.25; bookedPnL += (t/100)*((tp3Px-entryPx)/entryPx*100); tpCount=3; holdPct-=t; lastTpBar=i; slPx=tp1Px; }
-          else if (tpCount >= 3 && canOH && ohL) { const t = holdPct * 0.25; bookedPnL += (t/100)*((c[i]-entryPx)/entryPx*100); tpCount+=1; holdPct-=t; lastTpBar=i; }
+          else if (tpCount === 0 && h[i] >= tp1Px) {
+            const t = P.tp1BookPct;
+            bookedPnL += (t / 100) * ((tp1Px - entryPx) / entryPx * 100);
+            tpCount = 1; holdPct = Math.max(0, holdPct - t); lastTpBar = i; slPx = entryPx;
+          } else if (tpCount === 1 && h[i] >= tp2Px) {
+            const t = holdPct * 0.40;
+            bookedPnL += (t / 100) * ((tp2Px - entryPx) / entryPx * 100);
+            tpCount = 2; holdPct -= t; lastTpBar = i; slPx = (entryPx + tp1Px) * 0.5;
+          } else if (tpCount === 2 && h[i] >= tp3Px) {
+            const t = holdPct * 0.50;
+            bookedPnL += (t / 100) * ((tp3Px - entryPx) / entryPx * 100);
+            tpCount = 3; holdPct -= t; lastTpBar = i; slPx = tp1Px;
+          } else if (tpCount >= 3 && canOH && ohL) {
+            tpCount += 1; lastTpBar = i;
+            if (tpCount === 4) {
+              tp4Px = c[i];
+              const t = Math.max(0, holdPct - 10) * 0.5;
+              bookedPnL += (t / 100) * ((c[i] - entryPx) / entryPx * 100); holdPct -= t; slPx = tp2Px;
+            } else if (tpCount === 5) {
+              tp5Px = c[i];
+              const t = Math.max(0, holdPct - 10);
+              bookedPnL += (t / 100) * ((c[i] - entryPx) / entryPx * 100); holdPct = Math.min(holdPct, 10);
+              if (tp4Px != null) slPx = (tp4Px + tp5Px) * 0.5;
+            }
+          }
         } else {
+          if (tpCount >= 5 && !sTP5 && tp4Px != null && tp5Px != null) {
+            const g45 = Math.abs(tp4Px - tp5Px);
+            if (g45 > 0 && l[i] <= tp5Px - g45) { slPx = tp5Px; sTP5 = true; }
+          }
           if (h[i] >= slPx) { dir = 0; holdPct = 0; }
-          else if (tpCount === 0 && l[i] <= tp1Px) { const t = holdPct * 0.25; bookedPnL += (t/100)*((entryPx-tp1Px)/entryPx*100); tpCount=1; holdPct-=t; lastTpBar=i; slPx=entryPx; }
-          else if (tpCount === 1 && l[i] <= tp2Px) { const t = holdPct * 0.25; bookedPnL += (t/100)*((entryPx-tp2Px)/entryPx*100); tpCount=2; holdPct-=t; lastTpBar=i; }
-          else if (tpCount === 2 && l[i] <= tp3Px) { const t = holdPct * 0.25; bookedPnL += (t/100)*((entryPx-tp3Px)/entryPx*100); tpCount=3; holdPct-=t; lastTpBar=i; slPx=tp1Px; }
-          else if (tpCount >= 3 && canOH && ohS) { const t = holdPct * 0.25; bookedPnL += (t/100)*((entryPx-c[i])/entryPx*100); tpCount+=1; holdPct-=t; lastTpBar=i; }
+          else if (tpCount === 0 && l[i] <= tp1Px) {
+            const t = P.tp1BookPct;
+            bookedPnL += (t / 100) * ((entryPx - tp1Px) / entryPx * 100);
+            tpCount = 1; holdPct = Math.max(0, holdPct - t); lastTpBar = i; slPx = entryPx;
+          } else if (tpCount === 1 && l[i] <= tp2Px) {
+            const t = holdPct * 0.40;
+            bookedPnL += (t / 100) * ((entryPx - tp2Px) / entryPx * 100);
+            tpCount = 2; holdPct -= t; lastTpBar = i; slPx = (entryPx + tp1Px) * 0.5;
+          } else if (tpCount === 2 && l[i] <= tp3Px) {
+            const t = holdPct * 0.50;
+            bookedPnL += (t / 100) * ((entryPx - tp3Px) / entryPx * 100);
+            tpCount = 3; holdPct -= t; lastTpBar = i; slPx = tp1Px;
+          } else if (tpCount >= 3 && canOH && ohS) {
+            tpCount += 1; lastTpBar = i;
+            if (tpCount === 4) {
+              tp4Px = c[i];
+              const t = Math.max(0, holdPct - 10) * 0.5;
+              bookedPnL += (t / 100) * ((entryPx - c[i]) / entryPx * 100); holdPct -= t; slPx = tp2Px;
+            } else if (tpCount === 5) {
+              tp5Px = c[i];
+              const t = Math.max(0, holdPct - 10);
+              bookedPnL += (t / 100) * ((entryPx - c[i]) / entryPx * 100); holdPct = Math.min(holdPct, 10);
+              if (tp4Px != null) slPx = (tp4Px + tp5Px) * 0.5;
+            }
+          }
         }
       }
 
@@ -556,10 +613,19 @@
       else if (dir === -1 && isHot) { sigLabel = "🔥 HOT SHORT"; sigClass = "b-hot-short"; }
       else if (dir === -1) { sigLabel = "SHORT"; sigClass = "b-fresh-short"; }
 
+      let slStage = "WATCH";
+      if (dir !== 0) {
+        if (tpCount === 0) slStage = "INITIAL";
+        else if (tpCount === 1) slStage = "BE";
+        else if (tpCount === 2) slStage = "MID E-1";
+        else if (tpCount === 3) slStage = "TP1 LOCK";
+        else if (tpCount === 4) slStage = "TP2 LOCK";
+        else slStage = sTP5 ? "TP5 LOCK" : "MID 4-5";
+      }
+
       return {
         symbol, dir, curPx, entryPx, slPx, tp1Px, tp2Px, tp3Px, tpCount, holdPct, bookedPnL, barsAgo,
-        tfPct, volSpike, oiChg, fundRate, score, isFresh, isHot, isLate, sigLabel, sigClass,
-        slStage: dir === 0 ? "WATCH" : tpCount === 0 ? "INITIAL" : tpCount < 3 ? "BE" : "TP1 LOCK",
+        tfPct, volSpike, oiChg, fundRate, score, isFresh, isHot, isLate, sigLabel, sigClass, slStage,
         chg24: tInfo ? +tInfo.priceChangePercent : 0,
         vol24: tInfo ? +tInfo.quoteVolume : 0,
         candles: { o: o.slice(-45), h: h.slice(-45), l: l.slice(-45), c: c.slice(-45), v: vol.slice(-45), e9: ema9.slice(-45), e21: ema21.slice(-45) }
@@ -633,7 +699,7 @@
         <div class="mini-card" onclick="selectCoin('${x.symbol}')">
           <div class="mini-top"><span>${x.symbol.replace("USDT","")}</span><span class="mini-score ${x.dir===1?'ms-long':'ms-short'}">${x.score}</span></div>
           <div class="mini-mid"><span class="${x.tfPct>=0?'pos':'neg'}">${x.tfPct>=0?'+':''}${x.tfPct.toFixed(2)}%</span><span style="color:var(--accent)">TP${x.tpCount}</span></div>
-          <div class="mini-sub"><span>OI: ${x.oiChg>=0?'+':''}${x.oiChg.toFixed(1)}%</span><span style="color:${x.isFresh?'#10b981':'#f59e0b'}">${x.slStage}</span></div>
+          <div class="mini-sub"><span>OI: ${x.oiChg>=0?'+':''}${x.oiChg.toFixed(1)}%</span><span style="color:${x.tpCount>=3?'#10b981':'#f59e0b'}">${x.slStage}</span></div>
         </div>`;
       const longs = allItems.filter(x => x.dir === 1).slice(0, 5);
       const shorts = allItems.filter(x => x.dir === -1).slice(0, 5);
@@ -653,13 +719,13 @@
         if (currentFilter === "long") return x.dir === 1;
         if (currentFilter === "short") return x.dir === -1;
         if (currentFilter === "tp3") return x.dir !== 0 && x.tpCount >= 3;
-        if (currentFilter === "prepump") return x.volSpike >= 1.5 && x.dir === 0;
+        if (currentFilter === "prepump") return x.volSpike >= 1.8;
         return true;
       });
 
       document.getElementById("tableBody").innerHTML = rows.length ? rows.map(x => {
         const scCls = x.score >= 65 ? "sc-hi" : x.score >= 45 ? "sc-mid" : "";
-        const slCol = x.slStage === "TP1 LOCK" ? "#10b981" : x.slStage === "BE" ? "#f59e0b" : x.slStage === "INITIAL" ? "#ef4444" : "#7c8da8";
+        const slCol = x.tpCount >= 3 ? "#10b981" : x.tpCount >= 1 ? "#f59e0b" : x.slStage === "INITIAL" ? "#ef4444" : "#7c8da8";
         return `
           <tr class="${x.symbol===selectedSymbol?'selected':''}" onclick="selectCoin('${x.symbol}')">
             <td class="sym-pair"><b>${x.symbol.replace("USDT","")}</b><span>/USDT</span></td>
@@ -772,8 +838,8 @@
     function openFS() {
       const it = allItems.find(x => x.symbol === selectedSymbol);
       if (!it) return;
-      document.getElementById("fsTitle").textContent = `${it.symbol} • ${currentTF.toUpperCase()} Chart (EMA9 / EMA21)`;
-      document.getElementById("fsMeta").textContent = `Score: ${it.score}/100 • TP${it.tpCount} (${it.slStage}) • Vol Spike: ${it.volSpike.toFixed(1)}x • OI: ${it.oiChg>=0?'+':''}${it.oiChg.toFixed(1)}%`;
+      document.getElementById("fsTitle").textContent = `${it.symbol} • ${currentTF.toUpperCase()}`;
+      document.getElementById("fsMeta").textContent = `Score: ${it.score}/100 • TP${it.tpCount} (${it.slStage}) • Vol Spike: ${it.volSpike.toFixed(1)}x`;
       document.getElementById("fsModal").classList.add("open");
       drawChart(document.getElementById("fsChartCanvas"), it.candles);
     }
@@ -819,4 +885,3 @@
   </script>
 </body>
 </html>
-
