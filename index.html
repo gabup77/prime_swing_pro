@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Prime Swing Pro v4.1 — Complete Terminal UI (v5 Synced)</title>
+  <title>Prime Swing Pro v4.1 — v5 Exact 1:1 Engine</title>
   <style>
     :root {
       --bg: #050811;
@@ -214,7 +214,7 @@
       <div class="brand-icon">PS</div>
       <div>
         <h1>Prime Swing Pro <span class="ver">v4.1</span></h1>
-        <p>BitImmortal (138) + Binance Futures • Signal + Score + TP/SL + OI + Funding (1:1/1:2/1:3 RR)</p>
+        <p>Exact v5 Multi-Slot (L1–L3 / S1–S3) • EMA + S/R + OB Break • 1:1 / 1:2 / 1:3 RR</p>
       </div>
     </div>
 
@@ -426,9 +426,11 @@
       "VANA","W","WCT","WIN","XAI","XAN","YB","YGG","ZK","ZKC","ZKP","ZRX"
     ];
 
-    // Synced with latest Prime Swing Pro v5 Pine Script
+    // Exact 1:1 settings from Prime Swing Pro v5 Pine Script
     const P = {
       baseLen: 21, atrLen: 14, bandMult: 1.5, slopeMin: 0.15, distMin: 1.0,
+      maxTrades: 3, entryGap: 4,
+      useSRBreak: true, useOBBreak: true, volMultMin: 1.8, srLen: 20,
       slMult: 2.0, tp1Mult: 2.0, tp2Mult: 4.0, tp3Mult: 6.0,
       tp1BookPct: 50,
       maxExtra: 2, tpGap: 1, rsiLen: 14, rsiOB: 70, rsiOS: 30, bbLen: 20, bbMult: 2.0
@@ -481,108 +483,172 @@
       }
       return { up, dn };
     }
+    function getNextTag(dirSide, trades, maxSlots) {
+      const prefix = dirSide === 1 ? "L" : "S";
+      for (let n = 1; n <= maxSlots; n++) {
+        const cand = prefix + n;
+        if (!trades.some(t => t.tag === cand)) return cand;
+      }
+      return prefix + "1";
+    }
 
+    // Exact v5 Multi-Slot Engine (L1-L3 / S1-S3 + EMA + S/R + OB Break)
     function analyze(symbol, klines, tInfo, fundRate, oiChg) {
       const n = klines.length;
       if (n < 60) return null;
       const o = klines.map(k => +k[1]), h = klines.map(k => +k[2]), l = klines.map(k => +k[3]), c = klines.map(k => +k[4]), vol = klines.map(k => +k[5]);
       const ema9 = calcEMA(c, 9), ema21 = calcEMA(c, P.baseLen), atr = calcATR(h, l, c, P.atrLen), rsi = calcRSI(c, P.rsiLen), bb = calcBB(c, P.bbLen, P.bbMult);
 
-      let dir = 0, entryPx = 0, slPx = 0, tp1Px = 0, tp2Px = 0, tp3Px = 0, tp4Px = null, tp5Px = null;
-      let tpCount = 0, lastTpBar = -1, holdPct = 0, bookedPnL = 0, entryBar = -1, sTP5 = false;
+      const trades = [];
+      let lastEntryBar = -999;
       const endBar = n - 2;
 
       for (let i = 25; i <= endBar; i++) {
         if (ema21[i] == null || atr[i] == null || ema21[i - 3] == null) continue;
-        const a = atr[i], upB = ema21[i] + a * P.bandMult, loB = ema21[i] - a * P.bandMult;
+        const a = atr[i];
+        const upB = ema21[i] + a * P.bandMult;
+        const loB = ema21[i] - a * P.bandMult;
         const slope = (ema21[i] - ema21[i - 3]) / (a * 3);
+        const isBullSlope = slope > P.slopeMin;
+        const isBearSlope = slope < -P.slopeMin;
 
-        // Exact v4.1 pure EMA + ATR trigger
-        const longC = c[i] > upB && slope > P.slopeMin && (c[i] - ema21[i]) >= a * P.distMin;
-        const shortC = c[i] < loB && slope < -P.slopeMin && (ema21[i] - c[i]) >= a * P.distMin;
+        // 1. EMA Trigger
+        const emaLong  = c[i] > upB && isBullSlope && (c[i] - ema21[i]) >= a * P.distMin;
+        const emaShort = c[i] < loB && isBearSlope && (ema21[i] - c[i]) >= a * P.distMin;
+
+        // 2. Volume Spike (20-bar avg prior to bar i)
+        let vSum = 0;
+        for (let k = i - 20; k < i; k++) vSum += vol[k];
+        const avgVol20 = vSum / 20;
+        const hasVol = avgVol20 > 0 && (vol[i] / avgVol20) >= P.volMultMin;
+
+        // 3. S/R Break Trigger (20-bar High/Low)
+        let resHi = -Infinity, supLo = Infinity;
+        for (let k = i - P.srLen; k < i; k++) {
+          if (h[k] > resHi) resHi = h[k];
+          if (l[k] < supLo) supLo = l[k];
+        }
+        const srLong  = P.useSRBreak && hasVol && c[i] > resHi && c[i - 1] <= resHi;
+        const srShort = P.useSRBreak && hasVol && c[i] < supLo && c[i - 1] >= supLo;
+
+        // 4. Strict OB Break Trigger
+        let bearOBTop = null, bullOBBot = null;
+        for (let j = 1; j <= Math.min(10, i); j++) {
+          if (bearOBTop === null && c[i - j] < o[i - j] && (o[i - j] - c[i - j]) >= a * 0.8) bearOBTop = h[i - j];
+          if (bullOBBot === null && c[i - j] > o[i - j] && (c[i - j] - o[i - j]) >= a * 0.8) bullOBBot = l[i - j];
+        }
+        const obLong  = P.useOBBreak && hasVol && bearOBTop !== null && c[i] > bearOBTop && c[i - 1] <= bearOBTop && c[i] > ema21[i] && isBullSlope;
+        const obShort = P.useOBBreak && hasVol && bullOBBot !== null && c[i] < bullOBBot && c[i - 1] >= bullOBBot && c[i] < ema21[i] && isBearSlope;
+
+        const longCond  = emaLong || srLong || obLong;
+        const shortCond = emaShort || srShort || obShort;
 
         const ohL = (rsi[i - 1] >= P.rsiOB && rsi[i] < P.rsiOB) || (bb.up[i - 1] && h[i - 1] > bb.up[i - 1] && c[i] < bb.up[i]);
         const ohS = (rsi[i - 1] <= P.rsiOS && rsi[i] > P.rsiOS) || (bb.dn[i - 1] && l[i - 1] < bb.dn[i - 1] && c[i] > bb.dn[i]);
 
-        let isNew = false;
-        if (longC && dir !== 1) {
-          dir = 1; entryPx = c[i]; slPx = c[i] - a * P.slMult;
-          tp1Px = c[i] + a * P.tp1Mult; tp2Px = c[i] + a * P.tp2Mult; tp3Px = c[i] + a * P.tp3Mult;
-          tp4Px = null; tp5Px = null; sTP5 = false;
-          tpCount = 0; lastTpBar = i; holdPct = 100; bookedPnL = 0; entryBar = i; isNew = true;
-        } else if (shortC && dir !== -1) {
-          dir = -1; entryPx = c[i]; slPx = c[i] + a * P.slMult;
-          tp1Px = c[i] - a * P.tp1Mult; tp2Px = c[i] - a * P.tp2Mult; tp3Px = c[i] - a * P.tp3Mult;
-          tp4Px = null; tp5Px = null; sTP5 = false;
-          tpCount = 0; lastTpBar = i; holdPct = 100; bookedPnL = 0; entryBar = i; isNew = true;
-        }
-        if (dir === 0 || isNew) continue;
+        // Manage open trades (reverse loop for safe removal)
+        for (let tIdx = trades.length - 1; tIdx >= 0; tIdx--) {
+          const t = trades[tIdx];
+          const canOH = (i - t.lastBar >= P.tpGap) && (t.tpCount < 3 + P.maxExtra);
 
-        const canOH = (i - lastTpBar >= P.tpGap) && (tpCount < 3 + P.maxExtra);
-        if (dir === 1) {
-          if (tpCount >= 5 && !sTP5 && tp4Px != null && tp5Px != null) {
-            const g45 = Math.abs(tp5Px - tp4Px);
-            if (g45 > 0 && h[i] >= tp5Px + g45) { slPx = tp5Px; sTP5 = true; }
-          }
-          if (l[i] <= slPx) { dir = 0; holdPct = 0; }
-          else if (tpCount === 0 && h[i] >= tp1Px) {
-            const t = P.tp1BookPct;
-            bookedPnL += (t / 100) * ((tp1Px - entryPx) / entryPx * 100);
-            tpCount = 1; holdPct = Math.max(0, holdPct - t); lastTpBar = i; slPx = entryPx;
-          } else if (tpCount === 1 && h[i] >= tp2Px) {
-            const t = holdPct * 0.40;
-            bookedPnL += (t / 100) * ((tp2Px - entryPx) / entryPx * 100);
-            tpCount = 2; holdPct -= t; lastTpBar = i; slPx = (entryPx + tp1Px) * 0.5;
-          } else if (tpCount === 2 && h[i] >= tp3Px) {
-            const t = holdPct * 0.50;
-            bookedPnL += (t / 100) * ((tp3Px - entryPx) / entryPx * 100);
-            tpCount = 3; holdPct -= t; lastTpBar = i; slPx = tp1Px;
-          } else if (tpCount >= 3 && canOH && ohL) {
-            tpCount += 1; lastTpBar = i;
-            if (tpCount === 4) {
-              tp4Px = c[i];
-              const t = Math.max(0, holdPct - 10) * 0.5;
-              bookedPnL += (t / 100) * ((c[i] - entryPx) / entryPx * 100); holdPct -= t; slPx = tp2Px;
-            } else if (tpCount === 5) {
-              tp5Px = c[i];
-              const t = Math.max(0, holdPct - 10);
-              bookedPnL += (t / 100) * ((c[i] - entryPx) / entryPx * 100); holdPct = Math.min(holdPct, 10);
-              if (tp4Px != null) slPx = (tp4Px + tp5Px) * 0.5;
+          if (t.dir === 1) {
+            if (t.tpCount >= 5 && !t.sTP5 && t.tp4 != null && t.tp5 != null) {
+              const g45 = Math.abs(t.tp5 - t.tp4);
+              if (g45 > 0 && h[i] >= t.tp5 + g45) { t.sl = t.tp5; t.sTP5 = true; }
+            }
+            if (l[i] <= t.sl) {
+              trades.splice(tIdx, 1);
+            } else if (t.tpCount === 0 && h[i] >= t.tp1) {
+              const tr = P.tp1BookPct;
+              t.booked += (tr / 100) * ((t.tp1 - t.entry) / t.entry * 100);
+              t.tpCount = 1; t.hold = Math.max(0, t.hold - tr); t.lastBar = i; t.sl = t.entry;
+            } else if (t.tpCount === 1 && h[i] >= t.tp2) {
+              const tr = t.hold * 0.40;
+              t.booked += (tr / 100) * ((t.tp2 - t.entry) / t.entry * 100);
+              t.tpCount = 2; t.hold -= tr; t.lastBar = i; t.sl = (t.entry + t.tp1) * 0.5;
+            } else if (t.tpCount === 2 && h[i] >= t.tp3) {
+              const tr = t.hold * 0.50;
+              t.booked += (tr / 100) * ((t.tp3 - t.entry) / t.entry * 100);
+              t.tpCount = 3; t.hold -= tr; t.lastBar = i; t.sl = t.tp1;
+            } else if (t.tpCount >= 3 && canOH && ohL) {
+              t.tpCount += 1; t.lastBar = i;
+              if (t.tpCount === 4) {
+                t.tp4 = c[i];
+                const tr = Math.max(0, t.hold - 10) * 0.5;
+                t.booked += (tr / 100) * ((c[i] - t.entry) / t.entry * 100); t.hold -= tr; t.sl = t.tp2;
+              } else if (t.tpCount === 5) {
+                t.tp5 = c[i];
+                const tr = Math.max(0, t.hold - 10);
+                t.booked += (tr / 100) * ((c[i] - t.entry) / t.entry * 100); t.hold = Math.min(t.hold, 10);
+                if (t.tp4 != null) t.sl = (t.tp4 + t.tp5) * 0.5;
+              }
+            }
+          } else {
+            if (t.tpCount >= 5 && !t.sTP5 && t.tp4 != null && t.tp5 != null) {
+              const g45 = Math.abs(t.tp4 - t.tp5);
+              if (g45 > 0 && l[i] <= t.tp5 - g45) { t.sl = t.tp5; t.sTP5 = true; }
+            }
+            if (h[i] >= t.sl) {
+              trades.splice(tIdx, 1);
+            } else if (t.tpCount === 0 && l[i] <= t.tp1) {
+              const tr = P.tp1BookPct;
+              t.booked += (tr / 100) * ((t.entry - t.tp1) / t.entry * 100);
+              t.tpCount = 1; t.hold = Math.max(0, t.hold - tr); t.lastBar = i; t.sl = t.entry;
+            } else if (t.tpCount === 1 && l[i] <= t.tp2) {
+              const tr = t.hold * 0.40;
+              t.booked += (tr / 100) * ((t.entry - t.tp2) / t.entry * 100);
+              t.tpCount = 2; t.hold -= tr; t.lastBar = i; t.sl = (t.entry + t.tp1) * 0.5;
+            } else if (t.tpCount === 2 && l[i] <= t.tp3) {
+              const tr = t.hold * 0.50;
+              t.booked += (tr / 100) * ((t.entry - t.tp3) / t.entry * 100);
+              t.tpCount = 3; t.hold -= tr; t.lastBar = i; t.sl = t.tp1;
+            } else if (t.tpCount >= 3 && canOH && ohS) {
+              t.tpCount += 1; t.lastBar = i;
+              if (t.tpCount === 4) {
+                t.tp4 = c[i];
+                const tr = Math.max(0, t.hold - 10) * 0.5;
+                t.booked += (tr / 100) * ((t.entry - c[i]) / t.entry * 100); t.hold -= tr; t.sl = t.tp2;
+              } else if (t.tpCount === 5) {
+                t.tp5 = c[i];
+                const tr = Math.max(0, t.hold - 10);
+                t.booked += (tr / 100) * ((t.entry - c[i]) / t.entry * 100); t.hold = Math.min(t.hold, 10);
+                if (t.tp4 != null) t.sl = (t.tp4 + t.tp5) * 0.5;
+              }
             }
           }
-        } else {
-          if (tpCount >= 5 && !sTP5 && tp4Px != null && tp5Px != null) {
-            const g45 = Math.abs(tp4Px - tp5Px);
-            if (g45 > 0 && l[i] <= tp5Px - g45) { slPx = tp5Px; sTP5 = true; }
-          }
-          if (h[i] >= slPx) { dir = 0; holdPct = 0; }
-          else if (tpCount === 0 && l[i] <= tp1Px) {
-            const t = P.tp1BookPct;
-            bookedPnL += (t / 100) * ((entryPx - tp1Px) / entryPx * 100);
-            tpCount = 1; holdPct = Math.max(0, holdPct - t); lastTpBar = i; slPx = entryPx;
-          } else if (tpCount === 1 && l[i] <= tp2Px) {
-            const t = holdPct * 0.40;
-            bookedPnL += (t / 100) * ((entryPx - tp2Px) / entryPx * 100);
-            tpCount = 2; holdPct -= t; lastTpBar = i; slPx = (entryPx + tp1Px) * 0.5;
-          } else if (tpCount === 2 && l[i] <= tp3Px) {
-            const t = holdPct * 0.50;
-            bookedPnL += (t / 100) * ((entryPx - tp3Px) / entryPx * 100);
-            tpCount = 3; holdPct -= t; lastTpBar = i; slPx = tp1Px;
-          } else if (tpCount >= 3 && canOH && ohS) {
-            tpCount += 1; lastTpBar = i;
-            if (tpCount === 4) {
-              tp4Px = c[i];
-              const t = Math.max(0, holdPct - 10) * 0.5;
-              bookedPnL += (t / 100) * ((entryPx - c[i]) / entryPx * 100); holdPct -= t; slPx = tp2Px;
-            } else if (tpCount === 5) {
-              tp5Px = c[i];
-              const t = Math.max(0, holdPct - 10);
-              bookedPnL += (t / 100) * ((entryPx - c[i]) / entryPx * 100); holdPct = Math.min(holdPct, 10);
-              if (tp4Px != null) slPx = (tp4Px + tp5Px) * 0.5;
-            }
-          }
+        }
+
+        // Open new trade slot
+        if (trades.length < P.maxTrades && (i - lastEntryBar >= P.entryGap) && (longCond || shortCond)) {
+          lastEntryBar = i;
+          const newDir = longCond ? 1 : -1;
+          const tag = getNextTag(newDir, trades, P.maxTrades);
+          trades.push({
+            tag, dir: newDir, entryBar: i, lastBar: i,
+            entry: c[i],
+            sl:  newDir === 1 ? c[i] - a * P.slMult  : c[i] + a * P.slMult,
+            tp1: newDir === 1 ? c[i] + a * P.tp1Mult : c[i] - a * P.tp1Mult,
+            tp2: newDir === 1 ? c[i] + a * P.tp2Mult : c[i] - a * P.tp2Mult,
+            tp3: newDir === 1 ? c[i] + a * P.tp3Mult : c[i] - a * P.tp3Mult,
+            tp4: null, tp5: null, sTP5: false, tpCount: 0, hold: 100, booked: 0
+          });
         }
       }
+
+      // Take latest open trade (exact match to TradingView v5 "Latest Trade Only")
+      const latest = trades.length > 0 ? trades[trades.length - 1] : null;
+      const dir = latest ? latest.dir : 0;
+      const entryPx = latest ? latest.entry : 0;
+      const slPx = latest ? latest.sl : 0;
+      const tp1Px = latest ? latest.tp1 : 0;
+      const tp2Px = latest ? latest.tp2 : 0;
+      const tp3Px = latest ? latest.tp3 : 0;
+      const tpCount = latest ? latest.tpCount : 0;
+      const holdPct = latest ? latest.hold : 0;
+      const bookedPnL = latest ? latest.booked : 0;
+      const entryBar = latest ? latest.entryBar : -1;
+      const sTP5 = latest ? latest.sTP5 : false;
+      const slotTag = latest ? latest.tag : "";
 
       const curPx = c[n - 1], barsAgo = entryBar >= 0 ? (endBar - entryBar) : 999;
       const tfPct = ((c[n - 1] - o[n - 1]) / (o[n - 1] || 1)) * 100;
@@ -624,7 +690,8 @@
       }
 
       return {
-        symbol, dir, curPx, entryPx, slPx, tp1Px, tp2Px, tp3Px, tpCount, holdPct, bookedPnL, barsAgo,
+        symbol, dir, slotTag, openCount: trades.length,
+        curPx, entryPx, slPx, tp1Px, tp2Px, tp3Px, tpCount, holdPct, bookedPnL, barsAgo,
         tfPct, volSpike, oiChg, fundRate, score, isFresh, isHot, isLate, sigLabel, sigClass, slStage,
         chg24: tInfo ? +tInfo.priceChangePercent : 0,
         vol24: tInfo ? +tInfo.quoteVolume : 0,
@@ -670,7 +737,7 @@
           const out = await Promise.all(batch.map(async sym => {
             try {
               const [k, oiHist] = await Promise.all([
-                fetch(`${BASE_URL}/fapi/v1/klines?symbol=${sym}&interval=${currentTF}&limit=150`).then(r => r.json()),
+                fetch(`${BASE_URL}/fapi/v1/klines?symbol=${sym}&interval=${currentTF}&limit=200`).then(r => r.json()),
                 fetch(`${BASE_URL}/futures/data/openInterestHist?symbol=${sym}&period=${currentTF==='1d'?'1d':currentTF}&limit=2`).then(r => r.json()).catch(() => [])
               ]);
               let oiChg = 0;
@@ -698,7 +765,7 @@
       const makeMini = x => `
         <div class="mini-card" onclick="selectCoin('${x.symbol}')">
           <div class="mini-top"><span>${x.symbol.replace("USDT","")}</span><span class="mini-score ${x.dir===1?'ms-long':'ms-short'}">${x.score}</span></div>
-          <div class="mini-mid"><span class="${x.tfPct>=0?'pos':'neg'}">${x.tfPct>=0?'+':''}${x.tfPct.toFixed(2)}%</span><span style="color:var(--accent)">TP${x.tpCount}</span></div>
+          <div class="mini-mid"><span class="${x.tfPct>=0?'pos':'neg'}">${x.tfPct>=0?'+':''}${x.tfPct.toFixed(2)}%</span><span style="color:var(--accent)">${x.slotTag} TP${x.tpCount}</span></div>
           <div class="mini-sub"><span>OI: ${x.oiChg>=0?'+':''}${x.oiChg.toFixed(1)}%</span><span style="color:${x.tpCount>=3?'#10b981':'#f59e0b'}">${x.slStage}</span></div>
         </div>`;
       const longs = allItems.filter(x => x.dir === 1).slice(0, 5);
@@ -731,7 +798,7 @@
             <td class="sym-pair"><b>${x.symbol.replace("USDT","")}</b><span>/USDT</span></td>
             <td><span class="badge ${x.sigClass}">${x.sigLabel}</span></td>
             <td><span class="score-pill ${scCls}">${x.score}</span></td>
-            <td style="font-weight:800;color:${slCol}">${x.dir ? `TP${x.tpCount} • ${x.slStage}` : "—"}</td>
+            <td style="font-weight:800;color:${slCol}">${x.dir ? `${x.slotTag} • TP${x.tpCount} • ${x.slStage}` : "—"}</td>
             <td><b>$${fmtPx(x.curPx)}</b></td>
             <td class="${x.tfPct>=0?'pos':'neg'}">${x.tfPct>=0?'+':''}${x.tfPct.toFixed(2)}%</td>
             <td class="${x.chg24>=0?'pos':'neg'}">${x.chg24>=0?'+':''}${x.chg24.toFixed(2)}%</td>
@@ -770,7 +837,7 @@
 
       document.getElementById("planTitle").textContent = `AUTO TRADE PLAN (${it.dir===1?'LONG':it.dir===-1?'SHORT':'WATCH'})`;
       document.getElementById("planTitle").style.color = it.dir === -1 ? "var(--short)" : "var(--long)";
-      document.getElementById("planMeta").textContent = it.dir ? `HOLD: ${Math.round(it.holdPct)}% | TP${it.tpCount}` : "HOLD: —";
+      document.getElementById("planMeta").textContent = it.dir ? `${it.slotTag} (${it.openCount}/3) | HOLD: ${Math.round(it.holdPct)}% | TP${it.tpCount}` : "HOLD: —";
 
       document.getElementById("insEntry").textContent = it.dir ? "$" + fmtPx(it.entryPx) : "—";
       document.getElementById("insStage").textContent = it.slStage;
@@ -839,7 +906,7 @@
       const it = allItems.find(x => x.symbol === selectedSymbol);
       if (!it) return;
       document.getElementById("fsTitle").textContent = `${it.symbol} • ${currentTF.toUpperCase()}`;
-      document.getElementById("fsMeta").textContent = `Score: ${it.score}/100 • TP${it.tpCount} (${it.slStage}) • Vol Spike: ${it.volSpike.toFixed(1)}x`;
+      document.getElementById("fsMeta").textContent = `Score: ${it.score}/100 • ${it.slotTag} TP${it.tpCount} (${it.slStage}) • Vol Spike: ${it.volSpike.toFixed(1)}x`;
       document.getElementById("fsModal").classList.add("open");
       drawChart(document.getElementById("fsChartCanvas"), it.candles);
     }
